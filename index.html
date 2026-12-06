@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>固定資産税・都市計画税 かんたん計算（目安）</title>
+<meta name="description" content="土地・家屋の評価額から、固定資産税・都市計画税の目安を計算します。入力内容はどこにも送信されません。">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #616e7c;
+    --line: #e4e7eb;
+    --accent: #2563eb;
+    --accent-soft: #eff4ff;
+    --warn-bg: #fff8e6;
+    --warn-line: #f0c36d;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 48px; }
+  h1 { font-size: 1.25rem; margin: 8px 0 4px; }
+  .lead { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; }
+  label.field { display: block; margin-bottom: 14px; }
+  label.field > span { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 6px; }
+  .hint { display: block; font-size: .8rem; color: var(--muted); font-weight: 400; margin-top: 4px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    font-size: 16px; /* iOSでのズーム防止 */
+    padding: 12px;
+    border: 1px solid #cbd2d9;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .unit { position: relative; }
+  .unit input { padding-right: 44px; }
+  .unit::after {
+    content: attr(data-unit);
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: .9rem; pointer-events: none;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; font-size: .92rem; }
+  .check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #cbd2d9; border-radius: 10px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { text-align: center; padding: 10px 6px; font-size: .92rem; cursor: pointer; }
+  .seg input:checked + label { background: var(--accent); color: #fff; font-weight: 600; }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .rateinfo { font-size: .85rem; color: var(--muted); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin-top: -4px; }
+  .rateinfo a { color: var(--accent); word-break: break-all; }
+  .linkbtn {
+    background: none; border: 0; padding: 0; margin: -6px 0 12px;
+    color: var(--accent); font-size: .88rem; text-decoration: underline; cursor: pointer; text-align: left;
+  }
+  .howto { margin: -4px 0 6px; font-size: .85rem; color: var(--muted); }
+  #customRates { display: none; }
+  #customRates.show { display: block; }
+  button.primary {
+    width: 100%; font-size: 1rem; font-weight: 700;
+    padding: 14px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button.primary:active { transform: translateY(1px); }
+  .error { color: #b42318; font-size: .9rem; margin: 10px 0 0; }
+  #result { display: none; }
+  #result.show { display: block; }
+  .total { text-align: center; padding: 6px 0 12px; }
+  .total .label { font-size: .85rem; color: var(--muted); }
+  .total .amount { font-size: 2rem; font-weight: 800; letter-spacing: .01em; }
+  .total .sub { font-size: .85rem; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+  tr.sum td { font-weight: 700; border-bottom: 0; }
+  .tag { display: inline-block; font-size: .72rem; padding: 0 6px; border-radius: 6px; background: #eef0f3; color: var(--muted); margin-left: 4px; }
+  .notes { font-size: .82rem; color: var(--muted); padding-left: 1.2em; margin: 10px 0 0; }
+  .notes li { margin-bottom: 4px; }
+  .disclaimer {
+    background: var(--warn-bg); border: 1px solid var(--warn-line);
+    border-radius: 10px; padding: 10px 12px; font-size: .88rem; margin-bottom: 12px;
+  }
+  details { font-size: .88rem; }
+  details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+  footer { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>固定資産税・都市計画税 かんたん計算</h1>
+  <p class="lead">土地・家屋の評価額から、1年分の税額の目安を計算します。入力内容はこの端末の中だけで計算され、どこにも送信されません。</p>
+
+  <form id="form" class="card" novalidate>
+    <h2>1. 市町村</h2>
+    <label class="field">
+      <span>土地・家屋のある市町村</span>
+      <select id="city"></select>
+    </label>
+    <button type="button" id="toCustom" class="linkbtn">一覧にない市町村はこちら（税率を自分で入力）</button>
+    <div id="rateInfo" class="rateinfo"></div>
+
+    <div id="customRates">
+      <label class="field" id="customNameWrap" style="margin-top:12px">
+        <span>市町村名<span class="hint" style="display:inline;margin-left:6px">（任意・結果の表示に使うだけです）</span></span>
+        <input id="customName" type="text" placeholder="例：箱根町" maxlength="20" autocomplete="off">
+      </label>
+      <div class="row2" style="margin-top:12px">
+        <label class="field" id="customFixedWrap">
+          <span>固定資産税率</span>
+          <div class="unit" data-unit="%"><input id="customFixed" type="number" inputmode="decimal" step="0.01" min="0" max="3" value="1.4"></div>
+        </label>
+        <label class="field">
+          <span>都市計画税率</span>
+          <div class="unit" data-unit="%"><input id="customCity" type="number" inputmode="decimal" step="0.01" min="0" max="0.3" value="0.3"></div>
+        </label>
+      </div>
+      <details class="howto">
+        <summary>税率の調べ方</summary>
+        <ul class="notes" style="margin-top:4px">
+          <li>納税通知書（毎年4〜6月ごろに届く書類）や課税明細書に「税率」が書かれています。</li>
+          <li>市町村の公式サイトで「固定資産税 都市計画税 税率」と検索しても見つかります。</li>
+          <li>多くの市町村は固定資産税1.4%です。都市計画税は0.3%以下で市町村ごとに違い、課税していない町村もあります（その場合は0）。</li>
+        </ul>
+      </details>
+    </div>
+
+    <h2 style="margin-top:18px">2. 土地</h2>
+    <label class="field">
+      <span>土地の評価額（価格）</span>
+      <div class="unit" data-unit="円"><input id="landValue" type="text" inputmode="numeric" placeholder="例：18,000,000" autocomplete="off"></div>
+      <span class="hint">課税明細書の「価格」「評価額」欄の金額。土地がなければ空欄でOK。</span>
+    </label>
+    <label class="field">
+      <span>土地の面積</span>
+      <div class="unit" data-unit="㎡"><input id="landArea" type="text" inputmode="decimal" placeholder="例：120" autocomplete="off"></div>
+    </label>
+    <div class="field" style="margin-bottom:14px">
+      <span style="display:block;font-size:.9rem;font-weight:600;margin-bottom:6px">住宅用地ですか？</span>
+      <div class="seg" role="radiogroup" aria-label="住宅用地かどうか">
+        <input type="radio" name="residential" id="resYes" value="yes" checked><label for="resYes">はい（家が建っている）</label>
+        <input type="radio" name="residential" id="resNo" value="no"><label for="resNo">いいえ</label>
+      </div>
+      <span class="hint">住宅が建っている土地（住宅用地）は、課税標準額が軽くなる特例があります。</span>
+    </div>
+
+    <h2 style="margin-top:18px">3. 家屋</h2>
+    <label class="field">
+      <span>家屋の評価額（価格）</span>
+      <div class="unit" data-unit="円"><input id="houseValue" type="text" inputmode="numeric" placeholder="例：8,000,000" autocomplete="off"></div>
+      <span class="hint">家屋がなければ空欄でOK。</span>
+    </label>
+
+    <label class="check">
+      <input type="checkbox" id="noCityPlan">
+      <span>都市計画税がかからない地域にある<br><span class="hint" style="margin-top:0">市街化調整区域など。わからなければチェック不要です。</span></span>
+    </label>
+
+    <button type="submit" class="primary">計算する</button>
+    <p id="error" class="error" role="alert" hidden></p>
+  </form>
+
+  <section id="result" class="card" aria-live="polite">
+    <h2>計算結果（年額の目安）</h2>
+    <div id="disclaimer" class="disclaimer"></div>
+    <div class="total">
+      <div class="label">固定資産税＋都市計画税</div>
+      <div class="amount" id="totalAmount">—</div>
+      <div class="sub" id="totalSub"></div>
+    </div>
+
+    <table>
+      <thead><tr><th>課税標準額</th><th>固定資産税</th><th>都市計画税</th></tr></thead>
+      <tbody id="stdBody"></tbody>
+    </table>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>税額</th><th>税率</th><th>金額</th></tr></thead>
+      <tbody id="taxBody"></tbody>
+    </table>
+
+    <ul class="notes" id="calcNotes"></ul>
+
+    <details style="margin-top:12px">
+      <summary>この計算に含まれていないもの</summary>
+      <ul class="notes">
+        <li>土地の負担調整措置（実際の課税標準額は評価額×特例率より低いことがあります）</li>
+        <li>商業地等の課税標準額の上限（評価額の70%）など、住宅用地以外の軽減</li>
+        <li>新築住宅の固定資産税の減額（一定期間1/2）、耐震・省エネ改修などの減額</li>
+        <li>市町村独自の減免、同じ市町村内のほかの土地・家屋との合算</li>
+      </ul>
+    </details>
+  </section>
+
+  <footer>
+    このツールは目安を計算するもので、税額を保証するものではありません。<br>
+    入力内容は送信・保存されません。
+  </footer>
+</main>
+
+<!--
+  =========================================================================
+  市町村ごとの税率データ
+  -------------------------------------------------------------------------
+  追加・修正はこのJSONを編集するだけでOKです。
+    id            : 一意の英字ID
+    pref          : 都道府県（プルダウンのグループ名）
+    name          : 市区町村名
+    fiscalYear    : 税率の年度（表示用）
+    fixedRate     : 固定資産税率（%）
+    cityPlanRate  : 都市計画税率（%）。課税していなければ 0。
+                    公式サイトで確認できなかった場合は null（画面で税率を入力してもらう）
+    smallResidentialCityPlanHalf : 小規模住宅用地の都市計画税を1/2軽減する独自措置があれば true（東京23区）
+    note          : 補足（任意）
+    source        : 出典URL（各市町村の公式サイト。税率を確認したページ）
+
+  出典の確認日：2026-12-05（各 source のページで確認）
+  ※「令和8年度までの特例税率」と書いた市町村は、令和9年度に税率が変わる可能性があります。
+    年度が替わったら source を開いて確認してください。
+  ※ 未収録：箱根町（固定資産税の超過課税1.58%の報道あり、最新値を公式で確認できず）、
+            真鶴町・清川村、伊豆・小笠原諸島の8町村（大島町以外）は公式サイトで税率を確認できなかったため未収録。
+            「一覧にない市町村（税率を自分で入力）」で計算できます。
+  =========================================================================
+-->
+<script type="application/json" id="rateData">
+[
+  { "id": "tokyo23", "pref": "東京都", "name": "23区", "fixedRate": 1.4, "cityPlanRate": 0.3, "smallResidentialCityPlanHalf": true,
+    "note": "23区は都税。小規模住宅用地（200㎡以下の部分）の都市計画税は東京都独自に1/2軽減されています。",
+    "source": "https://www.tax.metro.tokyo.lg.jp/kazei/real_estate/kotei_tosi" },
+  { "id": "hachioji", "pref": "東京都", "name": "八王子市", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.city.hachioji.tokyo.jp/kurashi/zeikin/001/aq0034/aq1569/p012321.html" },
+  { "id": "tachikawa", "pref": "東京都", "name": "立川市", "fixedRate": 1.4, "cityPlanRate": 0.235, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.tachikawa.lg.jp/kurashi/zeikin/1002344/1002366.html" },
+  { "id": "musashino", "pref": "東京都", "name": "武蔵野市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.musashino.lg.jp/kurashi_tetsuzuki/zeikin/koteishisanzei_toshikeikakuzei/1004640.html" },
+  { "id": "mitaka", "pref": "東京都", "name": "三鷹市", "fixedRate": 1.4, "cityPlanRate": 0.225,
+    "source": "https://www.city.mitaka.lg.jp/c_service/000/000389.html" },
+  { "id": "ome", "pref": "東京都", "name": "青梅市", "fixedRate": 1.4, "cityPlanRate": 0.25, "note": "都市計画税は令和8年度までの特例税率（令和9年度以降の改正議案あり）。",
+    "source": "https://www.city.ome.tokyo.jp/soshiki/19/66211.html" },
+  { "id": "fuchu", "pref": "東京都", "name": "府中市", "fixedRate": 1.4, "cityPlanRate": 0.2, "note": "都市計画税は特例税率。",
+    "source": "http://www.city.fuchu.tokyo.jp/kurashi/zekin/koteshisan/toshi.html" },
+  { "id": "akishima", "pref": "東京都", "name": "昭島市", "fixedRate": 1.4, "cityPlanRate": 0.25, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.akishima.lg.jp/kurashi/zeikin/1002090/1002091.html" },
+  { "id": "chofu", "pref": "東京都", "name": "調布市", "fixedRate": 1.4, "cityPlanRate": 0.24, "note": "都市計画税は令和8年度までの特例税率。",
+    "source": "https://www.city.chofu.lg.jp/030020/p015007.html" },
+  { "id": "machida", "pref": "東京都", "name": "町田市", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.city.machida.tokyo.jp/kurashi/tax/kotei/about/sikumi.html" },
+  { "id": "koganei", "pref": "東京都", "name": "小金井市", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.city.koganei.lg.jp/kurashi/kurasiwosasaerusizei/kakusyusizei/502/5021/shihou2007315.html" },
+  { "id": "kodaira", "pref": "東京都", "name": "小平市", "fixedRate": 1.4, "cityPlanRate": 0.24, "note": "都市計画税は令和8年度までの特例税率。",
+    "source": "https://www.city.kodaira.tokyo.jp/kurashi/008/008071.html" },
+  { "id": "hino", "pref": "東京都", "name": "日野市", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.city.hino.lg.jp/kurashi/zei/koteishisan/gaiyo/1002664.html" },
+  { "id": "higashimurayama", "pref": "東京都", "name": "東村山市", "fixedRate": 1.4, "cityPlanRate": 0.29,
+    "source": "https://www.city.higashimurayama.tokyo.jp/kurashi/zei/zeikin/kotei/kotei/kotei-zeigaku.html" },
+  { "id": "kokubunji", "pref": "東京都", "name": "国分寺市", "fixedRate": 1.4, "cityPlanRate": 0.27, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.kokubunji.tokyo.jp/kurashi/1011810/1011824/shisanzei/1000936.html" },
+  { "id": "kunitachi", "pref": "東京都", "name": "国立市", "fixedRate": 1.4, "cityPlanRate": 0.26,
+    "source": "https://www.city.kunitachi.tokyo.jp/soshiki/Dept01/Div03/Sec01/gyomu/1461066049853.html" },
+  { "id": "fussa", "pref": "東京都", "name": "福生市", "fixedRate": 1.4, "cityPlanRate": 0.24, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "http://www.city.fussa.tokyo.jp/life/procedure/tax/1001815.html" },
+  { "id": "komae", "pref": "東京都", "name": "狛江市", "fixedRate": 1.4, "cityPlanRate": 0.25,
+    "source": "https://www.city.komae.tokyo.jp/index.cfm/41,92828,308,1970,html" },
+  { "id": "higashiyamato", "pref": "東京都", "name": "東大和市", "fixedRate": 1.4, "cityPlanRate": 0.26, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.higashiyamato.lg.jp/kurashi/zei/1001753/1001771.html" },
+  { "id": "kiyose", "pref": "東京都", "name": "清瀬市", "fixedRate": 1.4, "cityPlanRate": 0.25, "note": "都市計画税は令和8年度までの特例税率。",
+    "source": "https://www.city.kiyose.lg.jp/kurashi/zeikin/koteishisanzei/1003629.html" },
+  { "id": "higashikurume", "pref": "東京都", "name": "東久留米市", "fixedRate": 1.4, "cityPlanRate": 0.24, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.higashikurume.lg.jp/kurashi/zei/shizei/toshi/1000883.html" },
+  { "id": "musashimurayama", "pref": "東京都", "name": "武蔵村山市", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.city.musashimurayama.lg.jp/kurashi/zei/1011958/koteishisanzei/1000240.html" },
+  { "id": "tama", "pref": "東京都", "name": "多摩市", "fixedRate": 1.4, "cityPlanRate": 0.2, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.tama.lg.jp/kurashi/zei/koteishisan/1001868.html" },
+  { "id": "inagi", "pref": "東京都", "name": "稲城市", "fixedRate": 1.4, "cityPlanRate": 0.27, "note": "都市計画税は特例税率。",
+    "source": "https://www.city.inagi.tokyo.jp/faq/kurashi/1001633/1001663/1001672.html" },
+  { "id": "hamura", "pref": "東京都", "name": "羽村市", "fixedRate": 1.4, "cityPlanRate": 0.25, "note": "都市計画税は令和8年度までの特例税率。",
+    "source": "https://www.city.hamura.tokyo.jp/0000000968.html" },
+  { "id": "akiruno", "pref": "東京都", "name": "あきる野市", "fixedRate": 1.4, "cityPlanRate": 0.27, "note": "都市計画税は令和6〜8年度の特例税率。",
+    "source": "https://www.city.akiruno.tokyo.jp/0000000137.html" },
+  { "id": "nishitokyo", "pref": "東京都", "name": "西東京市", "fixedRate": 1.4, "cityPlanRate": 0.25,
+    "source": "https://www.city.nishitokyo.lg.jp/kurasi/zeikin/koteisisan_tosikeikaku/kotei_tosi.html" },
+  { "id": "mizuho", "pref": "東京都", "name": "瑞穂町", "fixedRate": 1.4, "cityPlanRate": 0.27,
+    "source": "https://www.town.mizuho.tokyo.jp/kurashi/002/002/p000751.html" },
+  { "id": "hinode", "pref": "東京都", "name": "日の出町", "fixedRate": 1.4, "cityPlanRate": 0.27, "note": "都市計画税は令和8年度までの特例税率。",
+    "source": "https://www.town.hinode.tokyo.jp/0000000451.html" },
+  { "id": "hinohara", "pref": "東京都", "name": "檜原村", "fixedRate": 1.4, "cityPlanRate": 0, "note": "村の税の案内に都市計画税の記載はありません。",
+    "source": "https://www.vill.hinohara.tokyo.jp/0000001254.html" },
+  { "id": "okutama", "pref": "東京都", "name": "奥多摩町", "fixedRate": 1.4, "cityPlanRate": 0, "note": "町の税の案内に都市計画税の記載はありません。",
+    "source": "https://www.town.okutama.tokyo.jp/1/juminka/zeikin/697.html" },
+  { "id": "oshima", "pref": "東京都", "name": "大島町", "fixedRate": 1.4, "cityPlanRate": 0, "note": "町税条例に都市計画税の規定はありません。",
+    "source": "https://www.town.oshima.tokyo.jp/soshiki/zeimu/tax2.html" },
+
+  { "id": "yokohama", "pref": "神奈川県", "name": "横浜市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/koteishisan-toshikeikakuzei/koteikeisan.html" },
+  { "id": "kawasaki", "pref": "神奈川県", "name": "川崎市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.kawasaki.jp/230/page/0000017030.html" },
+  { "id": "sagamihara", "pref": "神奈川県", "name": "相模原市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.sagamihara.kanagawa.jp/kurashi/1026448/zeikin/1026477/shisan_keikaku/1007735.html" },
+  { "id": "yokosuka", "pref": "神奈川県", "name": "横須賀市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.yokosuka.kanagawa.jp/2340/shisanzei/toshikei.html" },
+  { "id": "hiratsuka", "pref": "神奈川県", "name": "平塚市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.hiratsuka.kanagawa.jp/shizei/page-c_01884.html" },
+  { "id": "kamakura", "pref": "神奈川県", "name": "鎌倉市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.kamakura.kanagawa.jp/shisanzei/shisanzei_koteishisanzeitoha_.html" },
+  { "id": "fujisawa", "pref": "神奈川県", "name": "藤沢市", "fixedRate": 1.4, "cityPlanRate": 0.25,
+    "source": "https://www.city.fujisawa.kanagawa.jp/sisanzei/shisanzeika_koteishisannzei_toshikeikakuzei.html" },
+  { "id": "odawara", "pref": "神奈川県", "name": "小田原市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.odawara.kanagawa.jp/field/tax-resi/tax2/assets/system/toshikeikaku.html" },
+  { "id": "chigasaki", "pref": "神奈川県", "name": "茅ヶ崎市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.chigasaki.kanagawa.jp/zei/koteishisanzei/1003726.html" },
+  { "id": "zushi", "pref": "神奈川県", "name": "逗子市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.zushi.kanagawa.jp/kurashi/zeikin/1001809/1006697/1012136.html" },
+  { "id": "miura", "pref": "神奈川県", "name": "三浦市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.miura.kanagawa.jp/kurashi/zeikin/5/4095.html" },
+  { "id": "hadano", "pref": "神奈川県", "name": "秦野市", "fixedRate": 1.4, "cityPlanRate": 0.25,
+    "source": "https://www.city.hadano.kanagawa.jp/soshiki/2/1012/1/2278.html" },
+  { "id": "atsugi", "pref": "神奈川県", "name": "厚木市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.atsugi.kanagawa.jp/soshiki/shisanzeika/3/3/4149.html" },
+  { "id": "yamato", "pref": "神奈川県", "name": "大和市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.yamato.lg.jp/gyosei/soshik/49/koteishisanzei/5702.html" },
+  { "id": "isehara", "pref": "神奈川県", "name": "伊勢原市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.isehara.kanagawa.jp/docs/2014050800068/" },
+  { "id": "ebina", "pref": "神奈川県", "name": "海老名市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.ebina.kanagawa.jp/guide/zeikin/koteishisan/1002874.html" },
+  { "id": "zama", "pref": "神奈川県", "name": "座間市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.zama.kanagawa.jp/kurashi/zei/koteishisan/1008901.html" },
+  { "id": "minamiashigara", "pref": "神奈川県", "name": "南足柄市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.minamiashigara.kanagawa.jp/kurashi/zeikin/kotei/toshikeikakuzei.html" },
+  { "id": "ayase", "pref": "神奈川県", "name": "綾瀬市", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.city.ayase.kanagawa.jp/soshiki/kazeika/zeikin/3/4365.html" },
+  { "id": "hayama", "pref": "神奈川県", "name": "葉山町", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.town.hayama.lg.jp/soshiki/zeimu/3/2/1520.html" },
+  { "id": "samukawa", "pref": "神奈川県", "name": "寒川町", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.town.samukawa.kanagawa.jp/soshiki/somu/zeimushuunou/shisanzei/info/kotei_toshikeikaku/1361248165996.html" },
+  { "id": "oiso", "pref": "神奈川県", "name": "大磯町", "fixedRate": 1.4, "cityPlanRate": null,
+    "source": "https://www.town.oiso.kanagawa.jp/soshiki/seisaku/zeimu/tanto/koteisisanzei/21021.html" },
+  { "id": "ninomiya", "pref": "神奈川県", "name": "二宮町", "fixedRate": 1.4, "cityPlanRate": null,
+    "source": "https://www.town.ninomiya.kanagawa.jp/0000002321.html" },
+  { "id": "nakai", "pref": "神奈川県", "name": "中井町", "fixedRate": 1.4, "cityPlanRate": null,
+    "source": "https://www.town.nakai.kanagawa.jp/soshiki/zeimuchominkazeimuhan/zeikin/4/529.html" },
+  { "id": "oi", "pref": "神奈川県", "name": "大井町", "fixedRate": 1.4, "cityPlanRate": null,
+    "source": "https://www.town.oi.kanagawa.jp/soshiki/6/koteishisan.html" },
+  { "id": "matsuda", "pref": "神奈川県", "name": "松田町", "fixedRate": 1.4, "cityPlanRate": null,
+    "source": "https://town.matsuda.kanagawa.jp/soshiki/5/koteisisanzei.html" },
+  { "id": "yamakita", "pref": "神奈川県", "name": "山北町", "fixedRate": 1.4, "cityPlanRate": 0, "note": "町税条例の税目に都市計画税はありません。",
+    "source": "https://www.town.yamakita.kanagawa.jp/0000000340.html" },
+  { "id": "kaisei", "pref": "神奈川県", "name": "開成町", "fixedRate": 1.4, "cityPlanRate": 0, "note": "開成町は都市計画税を課税していません。",
+    "source": "https://www.town.kaisei.kanagawa.jp/info/1602" },
+  { "id": "yugawara", "pref": "神奈川県", "name": "湯河原町", "fixedRate": 1.4, "cityPlanRate": 0.25,
+    "source": "https://www.town.yugawara.kanagawa.jp/soshiki/16/1873.html" },
+  { "id": "aikawa", "pref": "神奈川県", "name": "愛川町", "fixedRate": 1.4, "cityPlanRate": 0.2,
+    "source": "https://www.town.aikawa.kanagawa.jp/soshiki/zaimu/zeimu/sisanzei/info/14763.html" },
+
+  { "id": "sapporo", "pref": "北海道", "name": "札幌市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.sapporo.jp/citytax/syurui/kotei_toshi/toshikeikaku.html" },
+  { "id": "nagoya", "pref": "愛知県", "name": "名古屋市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.nagoya.jp/kurashi/zeikin/1037356/1011931/1011932/1011962.html" },
+  { "id": "kyoto", "pref": "京都府", "name": "京都市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.kyoto.lg.jp/gyozai/page/0000034490.html" },
+  { "id": "osaka", "pref": "大阪府", "name": "大阪市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.osaka.lg.jp/zaisei/page/0000370728.html" },
+  { "id": "kobe", "pref": "兵庫県", "name": "神戸市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.kobe.lg.jp/documents/3538/2026_tochitokaokunokoteishisannzei.pdf" },
+  { "id": "fukuoka", "pref": "福岡県", "name": "福岡市", "fixedRate": 1.4, "cityPlanRate": 0.3,
+    "source": "https://www.city.fukuoka.lg.jp/zaisei/zeisei/qa/FAQ38596.html" }
+]
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- 定数（地方税法の一般ルール） ----
+  var SMALL_RESIDENTIAL_LIMIT = 200;   // 小規模住宅用地の上限面積（㎡）
+  var EXEMPT_LAND = 300000;            // 免税点：土地 30万円未満
+  var EXEMPT_HOUSE = 200000;           // 免税点：家屋 20万円未満
+  var CUSTOM_ID = "__custom__";
+
+  var DEFAULT_FISCAL_YEAR = "令和8年度（2026年度）";  // 各データに fiscalYear がなければこの年度を表示
+  var cities = JSON.parse(document.getElementById("rateData").textContent);
+  cities.forEach(function (c) { if (!c.fiscalYear) c.fiscalYear = DEFAULT_FISCAL_YEAR; });
+  function fullName(c) { return c.pref + " " + c.name; }
+
+  // ---- 計算ロジック（DOMに依存しない純粋関数） ----
+  // 税率(%)を 1/1000% 単位の整数にして、浮動小数点の誤差を避ける
+  function rateUnits(ratePercent) { return Math.round(ratePercent * 1000); }
+  function applyRate(base, ratePercent) {
+    // base × rate% を計算し、100円未満切り捨て
+    var raw = Math.floor(base * rateUnits(ratePercent) / 100000);
+    return Math.floor(raw / 100) * 100;
+  }
+  function floor1000(n) { return Math.floor(n / 1000) * 1000; }
+
+  /**
+   * @param {object} p
+   *   landValue, landArea, residential(bool), houseValue,
+   *   fixedRate(%), cityPlanRate(%), cityPlanApplies(bool), smallResidentialCityPlanHalf(bool)
+   */
+  function calculate(p) {
+    var landValue = p.landValue || 0;
+    var houseValue = p.houseValue || 0;
+    var area = p.landArea || 0;
+
+    // --- 土地の課税標準額 ---
+    var landFixedStd = landValue, landCityStd = landValue;
+    var smallValue = 0, generalValue = 0;
+    if (p.residential && landValue > 0 && area > 0) {
+      var smallRatio = Math.min(area, SMALL_RESIDENTIAL_LIMIT) / area;
+      smallValue = landValue * smallRatio;      // 200㎡までの部分の評価額
+      generalValue = landValue - smallValue;    // 200㎡を超える部分の評価額
+      landFixedStd = smallValue / 6 + generalValue / 3;
+      landCityStd = smallValue / 3 + generalValue * 2 / 3;
+    }
+    landFixedStd = floor1000(landFixedStd);
+    landCityStd = floor1000(landCityStd);
+
+    // --- 家屋の課税標準額 ---
+    var houseFixedStd = floor1000(houseValue);
+    var houseCityStd = houseFixedStd;
+
+    // --- 免税点（固定資産税の課税標準額で判定。都市計画税も同様に課税されない） ---
+    var landExempt = landValue > 0 && landFixedStd < EXEMPT_LAND;
+    var houseExempt = houseValue > 0 && houseFixedStd < EXEMPT_HOUSE;
+
+    var fixedBase = (landExempt ? 0 : landFixedStd) + (houseExempt ? 0 : houseFixedStd);
+    var cityBase = 0;
+    var cityReduction = 0;
+    if (p.cityPlanApplies && p.cityPlanRate > 0) {
+      cityBase = (landExempt ? 0 : landCityStd) + (houseExempt ? 0 : houseCityStd);
+    }
+
+    var fixedTax = applyRate(fixedBase, p.fixedRate);
+    var cityTax = applyRate(cityBase, p.cityPlanApplies ? p.cityPlanRate : 0);
+
+    // 東京23区：小規模住宅用地の都市計画税 1/2 軽減（税額ベース、目安）
+    if (p.smallResidentialCityPlanHalf && cityTax > 0 && !landExempt && p.residential && smallValue > 0) {
+      var smallCityStd = floor1000(smallValue / 3);
+      cityReduction = Math.floor(applyRate(smallCityStd, p.cityPlanRate) / 2 / 100) * 100;
+      cityTax = Math.max(0, cityTax - cityReduction);
+    }
+
+    return {
+      land: { fixedStd: landFixedStd, cityStd: landCityStd, exempt: landExempt, present: landValue > 0 },
+      house: { fixedStd: houseFixedStd, cityStd: houseCityStd, exempt: houseExempt, present: houseValue > 0 },
+      fixedBase: fixedBase,
+      cityBase: cityBase,
+      fixedTax: fixedTax,
+      cityTax: cityTax,
+      cityReduction: cityReduction,
+      total: fixedTax + cityTax
+    };
+  }
+  // ブラウザのコンソールから検証できるよう公開
+  window.PropertyTaxCalc = { calculate: calculate, cities: cities };
+
+  // ---- 画面 ----
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return n.toLocaleString("ja-JP") + "円"; };
+
+  function parseNum(str) {
+    if (str == null) return NaN;
+    var s = String(str)
+      .replace(/[０-９．]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[,，\s円㎡]/g, "");
+    if (s === "") return 0;
+    return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  }
+
+  var select = $("city");
+  // 都道府県ごとに <optgroup> でまとめる（JSONに出てきた順）
+  var groups = {};
+  cities.forEach(function (c) {
+    if (!groups[c.pref]) {
+      groups[c.pref] = document.createElement("optgroup");
+      groups[c.pref].label = c.pref;
+      select.appendChild(groups[c.pref]);
+    }
+    var o = document.createElement("option");
+    o.value = c.id; o.textContent = c.name;
+    groups[c.pref].appendChild(o);
+  });
+  var other = document.createElement("option");
+  other.value = CUSTOM_ID; other.textContent = "一覧にない市町村（税率を自分で入力）";
+  var otherGroup = document.createElement("optgroup");
+  otherGroup.label = "その他";
+  otherGroup.appendChild(other);
+  select.appendChild(otherGroup);
+
+  $("toCustom").addEventListener("click", function () {
+    select.value = CUSTOM_ID;
+    select.dispatchEvent(new Event("change"));
+    $("customName").focus();
+  });
+
+  function currentCity() {
+    var id = select.value;
+    if (id === CUSTOM_ID) return null;
+    for (var i = 0; i < cities.length; i++) if (cities[i].id === id) return cities[i];
+    return null;
+  }
+
+  function renderRateInfo() {
+    var c = currentCity();
+    var info = $("rateInfo");
+    var cityUnknown = !!c && c.cityPlanRate === null;
+    $("customRates").classList.toggle("show", !c || cityUnknown);
+    $("customFixedWrap").hidden = cityUnknown;
+    $("customNameWrap").hidden = !!c;
+    $("toCustom").hidden = !c;
+    info.textContent = "";
+    if (!c) {
+      $("customCity").value = "0.3";
+      info.textContent = "一覧にない市町村は、固定資産税率と都市計画税率を入力して計算できます。";
+      return;
+    }
+    if (cityUnknown) $("customCity").value = "0";
+    info.appendChild(document.createTextNode(
+      c.fiscalYear + "：固定資産税 " + c.fixedRate + "%／都市計画税 " +
+      (cityUnknown ? "公式サイトで確認できず" : c.cityPlanRate > 0 ? c.cityPlanRate + "%" : "なし")));
+    if (cityUnknown) {
+      info.appendChild(document.createElement("br"));
+      info.appendChild(document.createTextNode("都市計画税がかかる場合は、納税通知書に書かれた税率を下に入力してください（かからなければ0のまま）。"));
+    }
+    if (c.note) {
+      info.appendChild(document.createElement("br"));
+      info.appendChild(document.createTextNode(c.note));
+    }
+    if (c.source) {
+      info.appendChild(document.createElement("br"));
+      var a = document.createElement("a");
+      a.href = c.source; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = "出典（公式サイト）";
+      info.appendChild(a);
+    }
+  }
+  select.addEventListener("change", function () { renderRateInfo(); if ($("result").classList.contains("show")) run(); });
+  renderRateInfo();
+
+  // 金額欄は入力中にカンマ区切りへ整形
+  ["landValue", "houseValue"].forEach(function (id) {
+    $(id).addEventListener("blur", function (e) {
+      var n = parseNum(e.target.value);
+      if (!isNaN(n) && e.target.value.trim() !== "") e.target.value = Math.floor(n).toLocaleString("ja-JP");
+    });
+  });
+
+  function showError(msg) { var e = $("error"); e.textContent = msg; e.hidden = false; $("result").classList.remove("show"); }
+
+  function cell(tr, text, tag) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    if (tag) { var s = document.createElement("span"); s.className = "tag"; s.textContent = tag; td.appendChild(s); }
+    tr.appendChild(td);
+    return td;
+  }
+
+  function run() {
+    $("error").hidden = true;
+    var c = currentCity();
+    var fixedRate, cityRate, yearLabel;
+    var cityUnknown = !!c && c.cityPlanRate === null;
+    if (c) {
+      fixedRate = c.fixedRate; cityRate = c.cityPlanRate; yearLabel = c.fiscalYear;
+    } else {
+      fixedRate = parseNum($("customFixed").value);
+      if (isNaN(fixedRate) || fixedRate <= 0 || fixedRate > 3) return showError("固定資産税率を正しく入力してください（例：1.4）。");
+    }
+    if (!c || cityUnknown) {
+      cityRate = parseNum($("customCity").value);
+      if (isNaN(cityRate) || cityRate < 0 || cityRate > 0.3) return showError("都市計画税率は0〜0.3%の範囲で入力してください。");
+    }
+
+    var landValue = parseNum($("landValue").value);
+    var landArea = parseNum($("landArea").value);
+    var houseValue = parseNum($("houseValue").value);
+    var residential = $("resYes").checked;
+    if (isNaN(landValue)) return showError("土地の評価額は数字で入力してください。");
+    if (isNaN(landArea)) return showError("土地の面積は数字で入力してください。");
+    if (isNaN(houseValue)) return showError("家屋の評価額は数字で入力してください。");
+    if (landValue === 0 && houseValue === 0) return showError("土地または家屋の評価額を入力してください。");
+    if (landValue > 0 && residential && landArea <= 0) return showError("住宅用地の場合は土地の面積を入力してください。");
+
+    var cityPlanApplies = !$("noCityPlan").checked;
+    var r = calculate({
+      landValue: landValue, landArea: landArea, residential: residential, houseValue: houseValue,
+      fixedRate: fixedRate, cityPlanRate: cityRate, cityPlanApplies: cityPlanApplies,
+      smallResidentialCityPlanHalf: !!(c && c.smallResidentialCityPlanHalf)
+    });
+
+    // 注意書き
+    $("disclaimer").textContent = (c
+      ? (fullName(c) + "の" + yearLabel + "の税率に基づく目安です。" +
+         (cityUnknown ? "（都市計画税率は入力値 " + cityRate + "%）" : ""))
+      : (($("customName").value.trim() ? $("customName").value.trim() + "について、" : "") +
+         "入力した税率（固定資産税 " + fixedRate + "%／都市計画税 " + cityRate + "%）に基づく目安です。")) +
+      "正確な税額は納税通知書や市町村窓口で確認してください。";
+
+    $("totalAmount").textContent = yen(r.total);
+    $("totalSub").textContent = "固定資産税 " + yen(r.fixedTax) + " ＋ 都市計画税 " + yen(r.cityTax);
+
+    // 課税標準額
+    var sb = $("stdBody"); sb.textContent = "";
+    var cityOn = cityPlanApplies && cityRate > 0;
+    [["土地", r.land], ["家屋", r.house]].forEach(function (pair) {
+      var it = pair[1];
+      if (!it.present) return;
+      var tr = document.createElement("tr");
+      cell(tr, pair[0], it.exempt ? "免税点未満" : "");
+      cell(tr, yen(it.fixedStd));
+      cell(tr, cityOn ? yen(it.cityStd) : "—");
+      sb.appendChild(tr);
+    });
+    var trs = document.createElement("tr"); trs.className = "sum";
+    cell(trs, "課税される合計");
+    cell(trs, yen(r.fixedBase));
+    cell(trs, cityOn ? yen(r.cityBase) : "—");
+    sb.appendChild(trs);
+
+    // 税額
+    var tb = $("taxBody"); tb.textContent = "";
+    var t1 = document.createElement("tr");
+    cell(t1, "固定資産税"); cell(t1, fixedRate + "%"); cell(t1, yen(r.fixedTax)); tb.appendChild(t1);
+    var t2 = document.createElement("tr");
+    cell(t2, "都市計画税", r.cityReduction > 0 ? "1/2軽減後" : "");
+    cell(t2, cityOn ? cityRate + "%" : "—"); cell(t2, yen(r.cityTax)); tb.appendChild(t2);
+    var t3 = document.createElement("tr"); t3.className = "sum";
+    cell(t3, "合計"); cell(t3, ""); cell(t3, yen(r.total)); tb.appendChild(t3);
+
+    // 計算メモ
+    var notes = $("calcNotes"); notes.textContent = "";
+    function note(t) { var li = document.createElement("li"); li.textContent = t; notes.appendChild(li); }
+    if (r.land.present && residential) {
+      if (landArea <= SMALL_RESIDENTIAL_LIMIT) {
+        note("住宅用地特例：200㎡以下なので、固定資産税は評価額×1/6、都市計画税は評価額×1/3。");
+      } else {
+        note("住宅用地特例：200㎡までの部分（評価額を面積で按分）は固定資産税1/6・都市計画税1/3、超える部分は固定資産税1/3・都市計画税2/3。");
+      }
+    }
+    if (r.land.present && !residential) note("住宅用地ではないため、土地は評価額をそのまま課税標準額としています。");
+    if (r.cityReduction > 0) note("東京23区の小規模住宅用地の都市計画税1/2軽減（約" + yen(r.cityReduction) + "）を差し引いています。");
+    if (r.land.exempt) note("土地の課税標準額が30万円未満のため、土地には課税されません（免税点）。");
+    if (r.house.exempt) note("家屋の課税標準額が20万円未満のため、家屋には課税されません（免税点）。");
+    if (!cityOn) note("都市計画税はかからない前提で計算しています。");
+    note("課税標準額は1,000円未満、税額は100円未満を切り捨てています。");
+
+    $("result").classList.add("show");
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
+})();
+</script>
+</body>
+</html>
